@@ -1,0 +1,20 @@
+name: Validate Config
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate Isolation
+        run: |
+          bash scripts/check-codex-isolation.sh
+          bash scripts/check-claude-isolation.sh
+
+      - name: Validate Install Entrypoints
+        run: bash scripts/validate-install.sh

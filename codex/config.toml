@@ -1,0 +1,36 @@
+model = "gpt-5.4"
+model_reasoning_effort = "high"
+model_verbosity = "low"
+review_model = "gpt-5.4"
+
+approval_policy = "on-request"
+sandbox_mode = "workspace-write"
+service_tier = "fast"
+
+project_doc_fallback_filenames = ["CLAUDE.md", "TEAM_GUIDE.md", ".agents.md"]
+project_doc_max_bytes = 65536
+project_root_markers = [
+  ".git",
+  ".hg",
+  "AGENTS.md",
+  "CLAUDE.md",
+  ".agents",
+  "package.json",
+  "pyproject.toml",
+  "go.mod",
+  "Cargo.toml",
+  "pom.xml",
+  "build.gradle",
+  "build.gradle.kts",
+  "CMakeLists.txt",
+]
+
+[sandbox_workspace_write]
+network_access = false
+
+[agents]
+max_threads = 6
+max_depth = 1
+
+[projects."/root/claudeconfig"]
+trust_level = "trusted"

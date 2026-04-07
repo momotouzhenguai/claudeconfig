@@ -1,5 +1,7 @@
 # Hooks System
 
+> Claude-only: 本文件描述的是 Claude hooks 生命周期和 `~/.claude` 配置，不适用于 Codex。Codex 侧对应的是 `~/.codex/rules/`、`~/.codex/agents/` 和 `$HOME/.agents/skills/`。
+
 ## Hook Types
 
 - **PreToolUse**: Before tool execution (validation, parameter modification)

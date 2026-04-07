@@ -1,4 +1,6 @@
-# CLAUDE.md -- 全局协作指令
+# CLAUDE.md -- Claude 全局协作指令
+
+> 仓库说明：本仓库现在采用 Claude/Codex 双兼容结构。`CLAUDE.md` 是 Claude 入口，`AGENTS.md` 是 Codex 入口；`rules/` 与 `skills/` 为共享文档，Claude 专属安装与 hooks 仍由 `install.sh`、`hooks/`、`settings-template.json` 提供。
 
 ## 角色定义
 

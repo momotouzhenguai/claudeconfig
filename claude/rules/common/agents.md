@@ -1,5 +1,7 @@
 # Agent Orchestration
 
+> Claude-only: 本文件描述的是 Claude 侧的代理编排约定和 `~/.claude/agents/` 目录，不是 Codex 全局配置来源。Codex 对应能力请看 `codex/agents/` 和 `codex/skills/`。
+
 ## Available Agents
 
 Located in `~/.claude/agents/`:
