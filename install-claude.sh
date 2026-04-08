@@ -58,6 +58,8 @@ ok "配置源: $CLAUDE_SRC_DIR"
 ok "目标目录: $CLAUDE_DIR"
 ok "安装范围: Claude 专属入口与运行支持"
 
+ensure_dir "$CLAUDE_DIR"
+
 # ---- 1. CLAUDE.md ----
 step "1" "安装 CLAUDE.md（全局指令）"
 

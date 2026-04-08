@@ -25,12 +25,12 @@ project_root_markers = [
   "CMakeLists.txt",
 ]
 
+model_context_window = 1000000
+model_auto_compact_token_limit = 900000
+
 [sandbox_workspace_write]
 network_access = false
 
 [agents]
 max_threads = 6
 max_depth = 1
-
-[projects."/root/claudeconfig"]
-trust_level = "trusted"

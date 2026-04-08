@@ -142,7 +142,7 @@
 - `~/.codex/rules/default.rules`
   用于外部命令审批规则
 - `~/.codex/agents/`
-  包含 `planner`、`architect`、`reviewer`、`security_reviewer`、`tdd_guide`、`build_fixer`、`docs_lookup`、`refactor_cleaner`、`performance_optimizer`
+  包含 `planner`、`architect`、`reviewer`、`code_reviewer`、`security_reviewer`、`tdd_guide`、`build_fixer`、`build_error_resolver`、`docs_lookup`、`doc_updater`、`refactor_cleaner`、`performance_optimizer`、`database_reviewer`、`e2e_runner`、`loop_operator`、`cpp_build_resolver`、`cpp_reviewer`、`python_reviewer`、`go_build_resolver`、`go_reviewer`、`java_build_resolver`、`java_reviewer`、`user_test`
 - `~/.agents/skills/`
   包含 `plan`、`tdd`、`review`、`delivery`、`build-fix`、`workflow`、`security`、`security-review`、`performance`、`verify`、`checkpoint`、`learn`，以及语言专项技能 `go-build`、`go-review`、`go-test`、`go-testing`、`go-patterns`、`cpp-build`、`cpp-review`、`cpp-test`、`cpp-testing`、`cpp-standards`、`python-review`、`python-testing`、`python-patterns`、`java-standards`、`api-design`、`backend-patterns`、`database-migrations`、`docker-patterns`、`springboot-patterns`、`jpa-patterns`、`e2e-testing`、`gradle-build`、`refactor-clean`
 

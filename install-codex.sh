@@ -27,6 +27,7 @@ RULES_DST_DIR="$CODEX_DIR/rules"
 SUBAGENTS_SRC_DIR="$CFG_ROOT/codex/agents"
 SUBAGENTS_DST_DIR="$CODEX_DIR/agents"
 SKILLS_SRC_DIR="$CFG_ROOT/codex/skills"
+BACKUP_SUFFIX="$(date +%Y%m%d%H%M%S)"
 LEGACY_SKILL_NAMES=(
   linus-api-design
   linus-backend-patterns
@@ -86,6 +87,138 @@ ensure_dir() {
   fi
 }
 
+merge_config_toml() {
+  local src="$1"
+  local dst="$2"
+
+  if $DRY_RUN; then
+    printf '  [dry-run] merge %s -> %s\n' "$src" "$dst"
+    return 0
+  fi
+
+  python3 - "$src" "$dst" <<'PY'
+import re
+import sys
+from pathlib import Path
+
+src_path = Path(sys.argv[1])
+dst_path = Path(sys.argv[2])
+
+managed_scalar_keys = {
+    "model",
+    "model_reasoning_effort",
+    "model_verbosity",
+    "review_model",
+    "approval_policy",
+    "sandbox_mode",
+    "service_tier",
+    "project_doc_fallback_filenames",
+    "project_doc_max_bytes",
+    "project_root_markers",
+    "model_context_window",
+    "model_auto_compact_token_limit",
+}
+managed_table_headers = {
+    "[sandbox_workspace_write]",
+    "[agents]",
+}
+
+source_text = src_path.read_text(encoding="utf-8").rstrip()
+if not dst_path.exists():
+    dst_path.write_text(source_text + "\n", encoding="utf-8")
+    sys.exit(0)
+
+existing_lines = dst_path.read_text(encoding="utf-8").splitlines()
+preserved_lines = []
+skip_managed_table = False
+
+for line in existing_lines:
+    stripped = line.strip()
+
+    if stripped.startswith("[") and stripped.endswith("]"):
+        skip_managed_table = stripped in managed_table_headers
+        if skip_managed_table:
+            continue
+
+    scalar_match = re.match(r"^([A-Za-z0-9_-]+)\s*=", stripped)
+    if not skip_managed_table and scalar_match and scalar_match.group(1) in managed_scalar_keys:
+        continue
+
+    if skip_managed_table:
+        continue
+
+    preserved_lines.append(line)
+
+while preserved_lines and not preserved_lines[0].strip():
+    preserved_lines.pop(0)
+while preserved_lines and not preserved_lines[-1].strip():
+    preserved_lines.pop()
+
+output = source_text
+if preserved_lines:
+    output += "\n\n" + "\n".join(preserved_lines)
+
+dst_path.write_text(output + "\n", encoding="utf-8")
+PY
+}
+
+backup_if_different() {
+  local src="$1"
+  local dst="$2"
+  local backup
+
+  [[ -e "$dst" ]] || return 0
+
+  if [[ -f "$src" && -f "$dst" ]] && cmp -s "$src" "$dst"; then
+    return 0
+  fi
+
+  if [[ -d "$src" && -d "$dst" ]] && diff -qr "$src" "$dst" >/dev/null 2>&1; then
+    return 0
+  fi
+
+  backup="$dst.bak.$BACKUP_SUFFIX"
+  run mv "$dst" "$backup"
+  ok "已备份 $(basename "$dst") -> $backup"
+}
+
+install_owned_file() {
+  local src="$1"
+  local dst="$2"
+
+  backup_if_different "$src" "$dst"
+  run cp "$src" "$dst"
+  ok "已安装 $dst"
+}
+
+install_owned_dir() {
+  local src="$1"
+  local dst="$2"
+  local tmp_dst="${dst}.tmp.$$"
+
+  if [[ -d "$dst" ]] && diff -qr "$src" "$dst" >/dev/null 2>&1; then
+    return 0
+  fi
+
+  backup_if_different "$src" "$dst"
+  run rm -rf "$tmp_dst"
+  run cp -r "$src" "$tmp_dst"
+  run mv "$tmp_dst" "$dst"
+}
+
+backup_file_copy_if_different() {
+  local src="$1"
+  local dst="$2"
+  local backup
+
+  [[ -f "$dst" ]] || return 0
+  cmp -s "$src" "$dst" && return 0
+
+  backup="$dst.bak.$BACKUP_SUFFIX"
+  run cp "$dst" "$backup"
+  ok "已备份 $(basename "$dst") -> $backup"
+}
+
 step "0" "前置检查（Codex 全局安装模式）"
 
 [[ -d "$CFG_ROOT" ]] || die "配置目录不存在: $CFG_ROOT"
@@ -104,41 +237,25 @@ ensure_dir "$SUBAGENTS_DST_DIR"
 ensure_dir "$USER_SKILLS_DIR"
 
 step "2" "安装全局 AGENTS.md"
-
-if [[ -f "$GLOBAL_AGENTS_DST" ]] && ! cmp -s "$GLOBAL_AGENTS_SRC" "$GLOBAL_AGENTS_DST"; then
-  BACKUP="$GLOBAL_AGENTS_DST.bak.$(date +%Y%m%d%H%M%S)"
-  run cp "$GLOBAL_AGENTS_DST" "$BACKUP"
-  ok "已备份现有 AGENTS.md -> $BACKUP"
-fi
-
-run cp "$GLOBAL_AGENTS_SRC" "$GLOBAL_AGENTS_DST"
-ok "已安装 $GLOBAL_AGENTS_DST"
+install_owned_file "$GLOBAL_AGENTS_SRC" "$GLOBAL_AGENTS_DST"
 
 step "3" "安装全局 config.toml"
-
-if [[ -f "$GLOBAL_CONFIG_DST" ]] && ! cmp -s "$GLOBAL_CONFIG_SRC" "$GLOBAL_CONFIG_DST"; then
-  BACKUP="$GLOBAL_CONFIG_DST.bak.$(date +%Y%m%d%H%M%S)"
-  run cp "$GLOBAL_CONFIG_DST" "$BACKUP"
-  ok "已备份现有 config.toml -> $BACKUP"
-fi
-
-run cp "$GLOBAL_CONFIG_SRC" "$GLOBAL_CONFIG_DST"
+backup_file_copy_if_different "$GLOBAL_CONFIG_SRC" "$GLOBAL_CONFIG_DST"
+merge_config_toml "$GLOBAL_CONFIG_SRC" "$GLOBAL_CONFIG_DST"
 ok "已安装 $GLOBAL_CONFIG_DST"
 
 step "4" "安装 execpolicy rules"
 
 for f in "$RULES_SRC_DIR"/*.rules; do
   [[ -f "$f" ]] || continue
-  run cp "$f" "$RULES_DST_DIR/"
-  ok "已安装 $(basename "$f")"
+  install_owned_file "$f" "$RULES_DST_DIR/$(basename "$f")"
 done
 
 step "5" "安装自定义 subagents"
 
 for f in "$SUBAGENTS_SRC_DIR"/*.toml; do
   [[ -f "$f" ]] || continue
-  run cp "$f" "$SUBAGENTS_DST_DIR/"
-  ok "已安装 $(basename "$f")"
+  install_owned_file "$f" "$SUBAGENTS_DST_DIR/$(basename "$f")"
 done
 
 step "6" "安装全局 skills"
@@ -153,8 +270,7 @@ done
 for dir in "$SKILLS_SRC_DIR"/*/; do
   [[ -d "$dir" ]] || continue
   skill="$(basename "$dir")"
-  run rm -rf "$USER_SKILLS_DIR/$skill"
-  run cp -r "$dir" "$USER_SKILLS_DIR/$skill"
+  install_owned_dir "$dir" "$USER_SKILLS_DIR/$skill"
   ok "已安装技能 $skill"
 done
 
@@ -165,6 +281,10 @@ echo "    - ~/.codex/config.toml"
 echo "    - ~/.codex/rules/"
 echo "    - ~/.codex/agents/"
 echo "    - ~/.agents/skills/"
+echo ""
+echo "  覆盖策略："
+echo "    - Claude: 以保留用户现有文件为主，重复安装不覆盖大多数已有内容"
+echo "    - Codex: 以仓库内容为准；目标存在且内容不同，会先备份再替换"
 echo ""
 echo "  不会安装以下 Claude 专属内容到 Codex："
 echo "    - claude/"
